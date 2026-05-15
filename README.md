@@ -1,36 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sudoku Mini Game
 
-## Getting Started
+一個使用 Next.js、React、TypeScript 與 Tailwind CSS 製作的 9x9 數獨小遊戲。首頁直接進入遊戲，不需要登入，適合教學展示、前端作品集與 Vercel 靜態部署展示。
 
-First, run the development server:
+## 技術架構
+
+- Next.js App Router
+- React Client Component
+- TypeScript
+- Tailwind CSS
+- 前端狀態管理：React `useState` / `useMemo` / `useEffect`
+- 部署平台：Vercel
+
+## 遊戲功能
+
+- 預設載入一局簡單數獨題目
+- 固定題目數字不可修改
+- 點選空格後可輸入 1-9
+- 支援鍵盤輸入 1-9
+- 支援 Backspace、Delete 或 0 清除本格
+- 清除本格
+- 重新開始
+- 檢查答案
+- 顯示答案
+- 錯誤輸入即時紅色提示
+- 完成正確時顯示恭喜訊息
+- 手機與桌機響應式 UI
+
+## 本地啟動方式
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+開啟：
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Build
 
-## Learn More
+```bash
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## GitHub 上傳方式
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+git init
+git add .
+git commit -m "Initial Sudoku mini game"
+gh repo create sudoku-mini-game --public --source=. --remote=origin --push
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+如果 GitHub CLI 尚未登入：
 
-## Deploy on Vercel
+```bash
+gh auth login
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Vercel 部署方式
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+若尚未安裝 Vercel CLI：
+
+```bash
+npm i -g vercel
+```
+
+登入：
+
+```bash
+vercel login
+```
+
+部署預覽站：
+
+```bash
+vercel
+```
+
+若要部署正式 production：
+
+```bash
+vercel --prod
+```
+
+## 專案結構
+
+```text
+sudoku-mini-game/
+├─ src/
+│  ├─ app/
+│  │  ├─ globals.css
+│  │  ├─ layout.tsx
+│  │  └─ page.tsx
+│  ├─ components/
+│  │  ├─ SudokuBoard.tsx
+│  │  └─ SudokuCell.tsx
+│  └─ lib/
+│     └─ sudoku.ts
+├─ public/
+├─ package.json
+└─ README.md
+```
