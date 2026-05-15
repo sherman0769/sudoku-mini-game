@@ -1,11 +1,17 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { SudokuCell } from "@/components/SudokuCell";
 import {
+  type Difficulty,
+  type SudokuPuzzle,
   cellKey,
   cloneGrid,
+  difficultyLabels,
   findWrongCells,
+  formatElapsedTime,
+  getPuzzleByDifficulty,
   isBoardComplete,
   isSolved,
   starterPuzzle,
@@ -17,17 +23,22 @@ type SelectedCell = {
 };
 
 const numberChoices = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const difficultyChoices: Difficulty[] = ["easy", "medium", "hard"];
 
 export function SudokuBoard() {
+  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>(starterPuzzle.difficulty);
+  const [currentPuzzle, setCurrentPuzzle] = useState<SudokuPuzzle>(starterPuzzle);
   const [grid, setGrid] = useState(() => cloneGrid(starterPuzzle.puzzle));
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
   const [message, setMessage] = useState("點選空格後，用下方數字鍵或鍵盤輸入 1-9。");
   const [checkedErrors, setCheckedErrors] = useState<Set<string>>(() => new Set());
   const [completed, setCompleted] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [mistakeCount, setMistakeCount] = useState(0);
 
   const liveErrors = useMemo(
-    () => findWrongCells(grid, starterPuzzle.solution),
-    [grid],
+    () => findWrongCells(grid, currentPuzzle.solution),
+    [currentPuzzle.solution, grid],
   );
 
   const selectedValue = selectedCell ? grid[selectedCell.row][selectedCell.col] : 0;
@@ -35,17 +46,46 @@ export function SudokuBoard() {
   const progress = Math.round((filledCount / 81) * 100);
 
   useEffect(() => {
-    if (isSolved(grid, starterPuzzle.solution)) {
+    if (completed) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((seconds) => seconds + 1);
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [completed, currentPuzzle.id]);
+
+  useEffect(() => {
+    if (isSolved(grid, currentPuzzle.solution)) {
       setCompleted(true);
       setMessage("完成正確，恭喜你解開這題數獨！");
       setCheckedErrors(new Set());
     } else if (completed) {
       setCompleted(false);
     }
-  }, [completed, grid]);
+  }, [completed, currentPuzzle.solution, grid]);
 
   function isFixedCell(row: number, col: number) {
-    return starterPuzzle.puzzle[row][col] !== 0;
+    return currentPuzzle.puzzle[row][col] !== 0;
+  }
+
+  function resetWithPuzzle(puzzle: SudokuPuzzle, nextMessage: string) {
+    setCurrentPuzzle(puzzle);
+    setGrid(cloneGrid(puzzle.puzzle));
+    setSelectedCell(null);
+    setCheckedErrors(new Set());
+    setCompleted(false);
+    setElapsedSeconds(0);
+    setMistakeCount(0);
+    setMessage(nextMessage);
+  }
+
+  function changeDifficulty(difficulty: Difficulty) {
+    const puzzle = getPuzzleByDifficulty(difficulty);
+    setSelectedDifficulty(difficulty);
+    resetWithPuzzle(puzzle, `已切換為${difficultyLabels[difficulty]}題。按空格開始推理。`);
   }
 
   function selectCell(row: number, col: number) {
@@ -72,17 +112,23 @@ export function SudokuBoard() {
       return;
     }
 
+    const isCorrect = value === currentPuzzle.solution[row][col];
+
     setGrid((currentGrid) => {
       const nextGrid = cloneGrid(currentGrid);
       nextGrid[row][col] = value;
       return nextGrid;
     });
 
+    if (!isCorrect) {
+      setMistakeCount((count) => count + 1);
+    }
+
     setCheckedErrors(new Set());
     setMessage(
-      value === starterPuzzle.solution[row][col]
+      isCorrect
         ? "這格填得正確。繼續觀察同列、同欄與九宮格。"
-        : "這格目前不符合答案，已用紅色提示。",
+        : "這格目前不符合答案，錯誤次數已記錄並以紅色提示。",
     );
   }
 
@@ -106,19 +152,20 @@ export function SudokuBoard() {
     });
 
     setCheckedErrors(new Set());
-    setMessage("已清除本格。你可以重新輸入。 ");
+    setMessage("已清除本格。你可以重新輸入。");
   }
 
   function restartGame() {
-    setGrid(cloneGrid(starterPuzzle.puzzle));
-    setSelectedCell(null);
-    setCheckedErrors(new Set());
-    setCompleted(false);
-    setMessage("已重新開始。從任一空格開始填寫吧。");
+    resetWithPuzzle(currentPuzzle, "已重新開始本題。從任一空格開始填寫吧。");
+  }
+
+  function startNewGame() {
+    const puzzle = getPuzzleByDifficulty(selectedDifficulty);
+    resetWithPuzzle(puzzle, `已開始新的${difficultyLabels[selectedDifficulty]}數獨。`);
   }
 
   function checkAnswer() {
-    const wrongCells = findWrongCells(grid, starterPuzzle.solution);
+    const wrongCells = findWrongCells(grid, currentPuzzle.solution);
     setCheckedErrors(wrongCells);
 
     if (wrongCells.size > 0) {
@@ -136,13 +183,13 @@ export function SudokuBoard() {
   }
 
   function revealAnswer() {
-    setGrid(cloneGrid(starterPuzzle.solution));
+    setGrid(cloneGrid(currentPuzzle.solution));
     setCheckedErrors(new Set());
     setCompleted(true);
-    setMessage("已顯示完整答案。可以按重新開始再練習一次。");
+    setMessage("已顯示完整答案。可以按新遊戲或重新開始再練習一次。");
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (/^[1-9]$/.test(event.key)) {
       placeNumber(Number(event.key));
     }
@@ -161,12 +208,38 @@ export function SudokuBoard() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold uppercase tracking-[0.28em] text-emerald-700">{starterPuzzle.difficulty}</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">{starterPuzzle.title}</h2>
+            <p className="text-sm font-bold uppercase tracking-[0.28em] text-emerald-700">
+              {difficultyLabels[currentPuzzle.difficulty]} / {currentPuzzle.difficulty}
+            </p>
+            <h2 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">{currentPuzzle.title}</h2>
           </div>
-          <div className="rounded-full bg-slate-950 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-slate-900/20">
-            完成度 {progress}%
+          <div className="grid grid-cols-3 overflow-hidden rounded-2xl bg-slate-950 text-center text-white shadow-lg shadow-slate-900/15 sm:min-w-80">
+            <div className="px-3 py-2">
+              <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-slate-400">Time</p>
+              <p className="text-lg font-black text-amber-300">{formatElapsedTime(elapsedSeconds)}</p>
+            </div>
+            <div className="border-x border-white/10 px-3 py-2">
+              <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-slate-400">Mistakes</p>
+              <p className="text-lg font-black text-rose-300">{mistakeCount}</p>
+            </div>
+            <div className="px-3 py-2">
+              <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-slate-400">Progress</p>
+              <p className="text-lg font-black text-emerald-300">{progress}%</p>
+            </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/75 p-2 shadow-inner shadow-slate-900/5">
+          {difficultyChoices.map((difficulty) => (
+            <button
+              key={difficulty}
+              type="button"
+              onClick={() => changeDifficulty(difficulty)}
+              className={`rounded-xl px-4 py-2 text-sm font-black transition ${selectedDifficulty === difficulty ? "bg-slate-950 text-white shadow-lg shadow-slate-900/20" : "bg-white text-slate-700 hover:bg-emerald-50"}`}
+            >
+              {difficultyLabels[difficulty]}
+            </button>
+          ))}
         </div>
 
         <div className="overflow-hidden rounded-2xl border-4 border-slate-900 bg-slate-900 shadow-xl shadow-slate-900/15 animate-rise-in">
@@ -232,6 +305,9 @@ export function SudokuBoard() {
           <button type="button" onClick={restartGame} className="rounded-2xl border border-white/15 px-4 py-3 font-bold transition hover:bg-white/10">
             重新開始
           </button>
+          <button type="button" onClick={startNewGame} className="rounded-2xl bg-sky-300 px-4 py-3 font-black text-sky-950 transition hover:bg-sky-200">
+            新遊戲
+          </button>
           <button type="button" onClick={checkAnswer} className="rounded-2xl bg-emerald-400 px-4 py-3 font-black text-emerald-950 transition hover:bg-emerald-300">
             檢查答案
           </button>
@@ -242,7 +318,7 @@ export function SudokuBoard() {
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-200">
           <p className="font-bold text-white">教學提示</p>
-          <p className="mt-2">選中格子後，系統會淡色標示同列、同欄與同一個 3x3 九宮格，方便示範數獨推理。</p>
+          <p className="mt-2">切換難度會載入對應題目並重置計時器。錯誤次數只統計玩家填入錯誤數字的次數。</p>
         </div>
       </aside>
     </section>
